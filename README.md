@@ -1,5 +1,7 @@
 # AI Recruiter Pipeline 🚀
 
+![n8n Pipeline Architecture](n8n.png)
+
 An automated, rate-limit-resilient backend pipeline built in n8n that parses extensive developer company repositories, evaluates open positions against target developer roles using the Google Gemini API, intelligently scrapes contact information, and automatically structures the outreach funnel.
 
 ## Architecture Overview
