@@ -1,0 +1,504 @@
+{
+  "name": "AI Recuriter",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "98c36fc8-c042-4103-8306-7d990771fd1c",
+        "formTitle": "AI Recruiter Launcher",
+        "formDescription": "Enter the specific roles or technologies you want to target for this run.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Target Job Titles",
+              "defaultValue": "Backend Developer, Node.js Engineer",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Enter your email",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eedc1ded-8d21-4868-a127-19e711f54126",
+      "name": "On Form Submit",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2,
+      "position": [
+        -752,
+        -96
+      ],
+      "webhookId": "98c36fc8-c042-4103-8306-7d990771fd1c"
+    },
+    {
+      "parameters": {
+        "url": "https://api.github.com/repos/A-Hemeda/Remote-Jobs-List/contents/company-profiles",
+        "options": {}
+      },
+      "id": "d4a6518a-4571-48fa-8959-4135e6fea3f4",
+      "name": "Fetch Repo Folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        -544,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "cb380668-c801-41f4-b42f-9d8509658c49",
+      "name": "Split In Batches",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -320,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.download_url }}",
+        "options": {}
+      },
+      "id": "ee248713-7b14-42fc-a233-a1c112fcda8a",
+      "name": "Fetch Raw MD Content",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        -128,
+        32
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=YOUR_API_KEY",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ \nJSON.stringify({\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"You are an expert technical recruiter. Analyze the following company profile raw markdown text and determine if they hire for positions matching these targets: '\" + $('On Form Submit').item.json['Target Job Titles'] + \"'. Look at their tech stack and descriptions.\\n\\nCompany Profile Markdown:\\n\" + $json.data + \"\\n\\nOutput your response in strict JSON matching the requested schema.\"\n    }]\n  }],\n  \"generationConfig\": {\n    \"responseMimeType\": \"application/json\",\n    \"responseSchema\": {\n      \"type\": \"OBJECT\",\n      \"properties\": {\n        \"match\": {\"type\": \"BOOLEAN\"},\n        \"reason\": {\"type\": \"STRING\"},\n        \"matched_title\": {\"type\": \"STRING\"},\n        \"company_name\": {\"type\": \"STRING\"},\n        \"company_website\": {\"type\": \"STRING\", \"description\": \"Extract the main company website domain or homepage URL if mentioned (e.g., 10up.com). If not found, look at links or guess based on name.\"},\n        \"markdown_email\": {\"type\": \"STRING\", \"description\": \"Extract any contact, HR, or application email address explicitly written in the markdown text. If none exists, return an empty string.\"}\n      },\n      \"required\": [\"match\", \"reason\", \"matched_title\", \"company_name\", \"company_website\", \"markdown_email\"]\n    }\n  }\n})\n}}",
+        "options": {}
+      },
+      "id": "74a17c35-6801-46dc-b4f9-dd4c15330da8",
+      "name": "Gemini AI Matcher",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        48,
+        -96
+      ],
+      "retryOnFail": true,
+      "waitBetweenTries": 1000,
+      "maxTries": 2,
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "company_name_id",
+              "name": "company_name",
+              "value": "={{ JSON.parse($json.candidates[0].content.parts[0].text).company_name }}",
+              "type": "string"
+            },
+            {
+              "id": "match_id",
+              "name": "match",
+              "value": "={{ JSON.parse($json.candidates[0].content.parts[0].text).match }}",
+              "type": "boolean"
+            },
+            {
+              "id": "matched_title_id",
+              "name": "matched_title",
+              "value": "={{ JSON.parse($json.candidates[0].content.parts[0].text).matched_title }}",
+              "type": "string"
+            },
+            {
+              "id": "reason_id",
+              "name": "reason",
+              "value": "={{ JSON.parse($json.candidates[0].content.parts[0].text).reason }}",
+              "type": "string"
+            },
+            {
+              "id": "8f6ec0da-5ddf-4750-a7ed-d7e4c1cb43cb",
+              "name": "company_website",
+              "value": "={{ JSON.parse($json.candidates[0].content.parts[0].text).company_website }}",
+              "type": "string"
+            },
+            {
+              "id": "af03658d-3709-416e-b146-0599a2e8f7da",
+              "name": "=markdown_email",
+              "value": "={{ JSON.parse($json.candidates[0].content.parts[0].text).markdown_email }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "156d8589-ff30-4e2e-9349-2b9878ff1908",
+      "name": "Clean AI Output",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        256,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Check if the item has a valid match property and if it equals true\nif (typeof $json.match !== 'undefined' && $json.match === true) {\n  return $json;\n} else {\n  // Filter out non-matches by returning null\n  return null;\n}"
+      },
+      "id": "fb097b3a-6f76-4985-b56f-42af8c9b09ea",
+      "name": "Filter Matches (JS)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=YOUR_API_KEY",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ \nJSON.stringify({\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"You are a world-class technical copywriter. Draft a compelling, highly personalized cold email pitch targeting an engineering manager or recruiter at \" + $json.company_name + \" for a \" + $json.matched_title + \" role.\\n\\nUse the following context for your pitch:\\n- Target Company Website: \" + $json.company_website + \"\\n- Reason for matching: \" + $json.reason + \"\\n\\nRequirements:\\n1. Keep it brief, conversational, and engineering-focused.\\n2. Do NOT use generic buzzwords.\\n3. Include a dynamic placeholder like [Hiring Manager Name] if you don't know the exact recipient name.\\n\\nOutput your response in strict JSON matching the requested schema.\"\n    }]\n  }],\n  \"generationConfig\": {\n    \"responseMimeType\": \"application/json\",\n    \"responseSchema\": {\n      \"type\": \"OBJECT\",\n      \"properties\": {\n        \"email_subject\": {\"type\": \"STRING\"},\n        \"email_body\": {\"type\": \"STRING\"}\n      },\n      \"required\": [\"email_subject\", \"email_body\"]\n    }\n  }\n})\n}}",
+        "options": {}
+      },
+      "id": "8b2c3092-fa17-427d-8ad3-2093abc028bf",
+      "name": "Gemini Email Drafter",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.1,
+      "position": [
+        880,
+        160
+      ],
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "email_subject_id",
+              "name": "email_subject",
+              "value": "={{ JSON.parse($json.candidates[0].content.parts[0].text).email_subject }}",
+              "type": "string"
+            },
+            {
+              "id": "email_body_id",
+              "name": "=email_body",
+              "value": "={{ JSON.parse($json.candidates[0].content.parts[0].text).email_body }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eb3f5606-f44c-4a1f-a709-2549f203f8b8",
+      "name": "Clean Email Pitch",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1056,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $json.email_subject }} ",
+        "message": "={{ $json.email_body.replace(/\\\\n/g, '\\n') }}",
+        "options": {
+          "replyTo": "={{ $('Code in JavaScript').item.json.extracted_email || 'needs-email@' + $('Gemini AI Matcher').item.json.company_name + '.com' }}"
+        }
+      },
+      "id": "13986888-20be-424f-87b5-45c0adbcd56c",
+      "name": "Create Gmail Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1296,
+        -96
+      ],
+      "webhookId": "b3c48a05-6de4-4b70-b3ec-61a43893ee55",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "iHPGEEww78yhjuZp",
+          "name": "Gmail account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "102BgZHYkELgqma42D0jCwPAR4-htemYm-mmJo7TPDsU",
+          "mode": "list",
+          "cachedResultName": "Draft Emails",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/102BgZHYkELgqma42D0jCwPAR4-htemYm-mmJo7TPDsU/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/102BgZHYkELgqma42D0jCwPAR4-htemYm-mmJo7TPDsU/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "email_subject",
+              "displayName": "email_subject",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email_body",
+              "displayName": "email_body",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "e641551e-ec51-48bf-98b9-27333804e0bf",
+      "name": "Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1312,
+        256
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "nmbX1Te02VoEiQIs",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 20
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1504,
+        272
+      ],
+      "id": "6132db8c-649d-4f08-a30e-1c66d209fa0c",
+      "name": "Wait",
+      "webhookId": "247d0fb6-6f66-4f1b-8904-b75335e2546f"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.company_website.startsWith('http') ? $json.company_website : 'https://' + $json.company_website }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        432,
+        160
+      ],
+      "id": "1c789fba-a96e-485d-937e-bd21f138c289",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  // 1. Pull the email Gemini found in the Markdown file\n  let finalEmail = $('Clean AI Output').item.json.markdown_email || \"\";\n\n  // 2. If the Markdown had NO email, run the Regex scraper on the website HTML as a backup\n  if (!finalEmail || finalEmail.trim() === \"\" || finalEmail === \"null\") {\n      const htmlContent = item.json.data || item.json.body || \"\"; \n      const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}/g;\n      const foundEmails = htmlContent.match(emailRegex);\n      const uniqueEmails = foundEmails ? [...new Set(foundEmails)] : [];\n      finalEmail = uniqueEmails.length > 0 ? uniqueEmails[0] : \"\";\n  }\n\n  // 3. Save the winning email (or empty string if both failed) to pass to Gmail\n  item.json.extracted_email = finalEmail;\n  \n  // Keep context variables alive\n  try {\n    item.json.company_name = $('Clean AI Output').item.json.company_name;\n    item.json.matched_title = $('Clean AI Output').item.json.matched_title;\n    item.json.reason = $('Clean AI Output').item.json.reason;\n    item.json.company_website = $('Clean AI Output').item.json.company_website;\n  } catch(e) {}\n}\n\nreturn $input.all();"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        160
+      ],
+      "id": "1c5ba73d-5f9a-4caf-a3f5-4d821cf51d0e",
+      "name": "Code in JavaScript"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On Form Submit": {
+      "main": [
+        [
+          {
+            "node": "Fetch Repo Folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split In Batches": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Fetch Raw MD Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Repo Folder": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Raw MD Content": {
+      "main": [
+        [
+          {
+            "node": "Gemini AI Matcher",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean AI Output": {
+      "main": [
+        [
+          {
+            "node": "Filter Matches (JS)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini AI Matcher": {
+      "main": [
+        [
+          {
+            "node": "Clean AI Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Matches (JS)": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Email Drafter": {
+      "main": [
+        [
+          {
+            "node": "Clean Email Pitch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Email Pitch": {
+      "main": [
+        [
+          {
+            "node": "Create Gmail Draft",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log to Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Split In Batches",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Gemini Email Drafter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3143499c-cf5f-45ec-8c1f-156c49864fc4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "8bf2d35dca8464fa28158fe5792f754b25be717286958da6176635d31a2c7117"
+  },
+  "id": "JW7mC9phHWmeAGmP",
+  "tags": []
+}
